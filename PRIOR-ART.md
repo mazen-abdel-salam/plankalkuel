@@ -76,7 +76,7 @@ notation.
 | arrays / records | partial | no | yes | yes | partial | index only |
 | multiple results | no | no | yes | yes | no | no |
 | recursion | no | no | no | yes | no | no |
-| tests | unknown | none visible | 46 conformance | thesis examples | 3 cases | 7 |
+| tests | unknown | none visible | 46 conformance | thesis examples | 3 cases | 80 |
 | licence | n/a | MIT | MIT | none stated | none stated | MIT |
 | Arabic documentation | no | no | no | no | no | **yes** |
 | relay-level model | no | no | no | no | no | **yes** |

@@ -86,15 +86,14 @@ class TestLoops(unittest.TestCase):
         self.assertEqual(run(source, "f", 4), 16)
 
 
-class TestArrayEvaluation(unittest.TestCase):
-    def test_index_read_and_write(self):
+class TestPlainVariables(unittest.TestCase):
+    def test_assign_and_read(self):
         interpreter = Interpreter(parse("P1 f (V0[:8.0]) → R0[:8.0]\nV0[:8.0] → R0[:8.0]\nEND\n"))
-        env = {"R0": [10, 20, 30]}
-        from plankalkuel.core import Num, Var
+        env = {}
+        from plankalkuel.core import Var
 
-        self.assertEqual(interpreter.eval(Var("R0", Num(1)), env), 20)
-        interpreter.assign(Var("R0", Num(2)), 99, env)
-        self.assertEqual(env["R0"], [10, 20, 99])
+        interpreter.assign(Var("R0"), 99, env)
+        self.assertEqual(interpreter.eval(Var("R0"), env), 99)
 
 
 if __name__ == "__main__":

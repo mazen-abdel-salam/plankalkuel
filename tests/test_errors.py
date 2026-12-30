@@ -50,10 +50,11 @@ class TestRuntimeErrors(unittest.TestCase):
         with self.assertRaises(RuntimeErrorPK):
             pk.call("f", 4)
 
-    def test_index_on_non_array(self):
-        pk = Interpreter(parse("P1 f (V0[:8.0]) → R0[:8.0]\nR0[1] → R0[:8.0]\nEND\n"))
-        with self.assertRaises(RuntimeErrorPK):
-            pk.call("f", 4)
+    def test_index_is_rejected(self):
+        # No arrays: an index is refused while reading the program, not at run time.
+        with self.assertRaises(ParseError) as caught:
+            parse("P1 f (V0[:8.0]) → R0[:8.0]\nR0[1] → R0[:8.0]\nEND\n")
+        self.assertIn("no arrays", str(caught.exception))
 
     def test_runaway_loop_is_stopped(self):
         pk = Interpreter(parse("P1 f (V0[:8.0]) → R0[:8.0]\nW {\n  (1 = 1) → 1 → R0[:8.0]\n}\nEND\n"))

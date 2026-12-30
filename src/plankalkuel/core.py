@@ -19,7 +19,8 @@ from typing import Any
 
 TOKEN_RE = re.compile(
     r"""
-    (?P<WS>\s+)
+    (?P<COMMENT>\#[^\n]*)
+  | (?P<WS>\s+)
   | (?P<NUMBER>\d+(?:\.\d+)?)
   | (?P<IDENT>[A-Za-z_][A-Za-z_0-9]*)
   | (?P<OP>->|=>|→|[()\[\]{},;:.+\-*/×÷=≠<>≤≥∧∨¬])
@@ -27,9 +28,6 @@ TOKEN_RE = re.compile(
     """,
     re.VERBOSE,
 )
-
-RESERVED = {"END", "W", "P"}
-
 
 @dataclass
 class Token:
@@ -50,12 +48,17 @@ def tokenize(source: str) -> list[Token]:
     for m in TOKEN_RE.finditer(source):
         kind = m.lastgroup
         value = m.group()
+        if kind == "COMMENT":
+            # `#` starts a comment that runs to the end of the line. Anything may
+            # appear inside it, Arabic included, because it never reaches the code.
+            continue
         if kind == "WS":
             if "\n" in value and (not tokens or tokens[-1].kind != "NEWLINE"):
                 tokens.append(Token("NEWLINE", "\n", m.start()))
             continue
         if kind == "UNKNOWN":
-            raise ParseError(f"unexpected character {value!r} at offset {m.start()}")
+            line = source.count("\n", 0, m.start()) + 1
+            raise ParseError(f"unexpected character {value!r} at line {line}, offset {m.start()}")
         tokens.append(Token(kind, value, m.start()))
     tokens.append(Token("EOF", "", len(source)))
     return tokens
@@ -68,10 +71,9 @@ def tokenize(source: str) -> list[Token]:
 
 @dataclass
 class Var:
-    """A reference such as V0, Z1, R0 or V3[i]."""
+    """A reference such as V0, Z1 or R0."""
 
     name: str
-    index: "Node | None" = None
 
 
 @dataclass
@@ -107,7 +109,8 @@ class Statement:
     expr: "Node | None"          # None for a loop statement
     target: "Var | None"
     body: list["Statement"] = field(default_factory=list)  # for W loops
-    line: int = 0
+    is_loop: bool = False        # True for `W { ... }`
+    line: int = 0                # source line the statement starts on
 
 
 @dataclass
@@ -142,10 +145,19 @@ COMPARISONS = {"=", "≠", "<", ">", "≤", "≥"}
 
 
 class Parser:
-    def __init__(self, tokens: list[Token]):
+    def __init__(self, tokens: list[Token], source: str = ""):
         self.tokens = tokens
         self.i = 0
-        self.line = 1
+        self.source = source
+
+    # -- source positions ------------------------------------------------
+    def line_at(self, token: Token) -> int:
+        """The line number of a token, counted in the original source text."""
+        return self.source.count("\n", 0, token.pos) + 1 if self.source else 1
+
+    def fail(self, message: str, token: Token) -> ParseError:
+        """A ParseError that says which line the problem is on."""
+        return ParseError(f"{message} (line {self.line_at(token)})")
 
     # -- helpers ---------------------------------------------------------
     def peek(self, offset: int = 0) -> Token:
@@ -153,8 +165,6 @@ class Parser:
 
     def next(self) -> Token:
         tok = self.tokens[self.i]
-        if tok.value == "\n":
-            self.line += 1
         self.i += 1
         return tok
 
@@ -167,7 +177,7 @@ class Parser:
     def expect(self, value: str) -> Token:
         tok = self.peek()
         if tok.value != value:
-            raise ParseError(f"expected {value!r}, found {tok.value!r} (token {self.i})")
+            raise self.fail(f"expected {value!r}, found {tok.value!r}", tok)
         return self.next()
 
     def at_end(self) -> bool:
@@ -190,7 +200,7 @@ class Parser:
         elif tok.value == "P":
             number = self.next().value
         else:
-            raise ParseError(f"expected a program header starting with P, found {tok.value!r}")
+            raise self.fail(f"expected a program header starting with P, found {tok.value!r}", tok)
         name = self.next().value
         self.expect("(")
         params = []
@@ -209,7 +219,7 @@ class Parser:
     def parse_param(self) -> Param:
         tok = self.next()
         if tok.kind != "IDENT":
-            raise ParseError(f"expected a variable name, found {tok.value!r}")
+            raise self.fail(f"expected a variable name, found {tok.value!r}", tok)
         name = tok.value
         bits = decimals = None
         if self.accept("["):
@@ -227,18 +237,31 @@ class Parser:
         while True:
             tok = self.peek()
             if tok.kind == "EOF":
-                raise ParseError("unexpected end of input: missing END")
+                raise self.fail("unexpected end of input: missing END", tok)
             if tok.value in stop:
                 return statements
             if tok.value == ";" or tok.kind == "NEWLINE":
                 self.next()
                 continue
             if tok.value == "W":
-                self.next()
+                start = self.next()
                 self.expect("{")
                 body = self.parse_statements(stop={"}"})
                 self.expect("}")
-                statements.append(Statement(guard=None, expr=None, target=None, body=body))
+                if not body:
+                    raise self.fail(
+                        "a W loop needs at least one statement between { and }", start
+                    )
+                statements.append(
+                    Statement(
+                        guard=None,
+                        expr=None,
+                        target=None,
+                        body=body,
+                        is_loop=True,
+                        line=self.line_at(start),
+                    )
+                )
                 continue
             statements.append(self.parse_statement())
 
@@ -250,10 +273,6 @@ class Parser:
             tok = self.peek()
             if tok.kind == "EOF":
                 break
-            if tok.value in {"(", "[", "{"}:
-                depth += 1
-            elif tok.value in {")", "]", "}"}:
-                depth -= 1
             if depth == 0 and tok.value in {"→", "->", "=>"}:
                 self.next()
                 parts.append([])
@@ -262,31 +281,37 @@ class Parser:
                 break
             if depth == 0 and tok.kind == "IDENT" and tok.value == "END":
                 break
+            if tok.value in {"(", "[", "{"}:
+                depth += 1
+            elif tok.value in {")", "]", "}"} and depth > 0:
+                depth -= 1
             parts[-1].append(self.next())
 
         segments = [seg for seg in parts if seg]
         if len(segments) < 2:
-            raise ParseError(
-                f"statement must have the form 'expr → target' or 'guard → expr → target' (near token {start.value!r})"
+            raise self.fail(
+                f"statement must have the form 'expr → target' or 'guard → expr → target' (near token {start.value!r})",
+                start,
             )
-        target = self.as_target(self.sub_parse(segments[-1]))
+        target = self.as_target(self.sub_parse(segments[-1]), start)
         expr = self.sub_parse(segments[-2])
         guard: Node | None = None
         for segment in segments[:-2]:
             node = self.sub_parse(segment)
             guard = node if guard is None else BinOp(op="∧", left=guard, right=node)
-        return Statement(guard=guard, expr=expr, target=target)
+        return Statement(guard=guard, expr=expr, target=target, line=self.line_at(start))
 
-    def as_target(self, node: Node) -> Var:
+    def as_target(self, node: Node, at: Token) -> Var:
         if isinstance(node, Var):
             return node
-        raise ParseError("left-hand side of an assignment must be a variable")
+        raise self.fail("left-hand side of an assignment must be a variable", at)
 
     def sub_parse(self, tokens: list[Token]) -> Node:
-        sub = Parser(tokens + [Token("EOF", "", 0)])
+        end = tokens[-1].pos if tokens else 0
+        sub = Parser(tokens + [Token("EOF", "", end)], self.source)
         node = sub.parse_expr(0)
         if not sub.at_end():
-            raise ParseError(f"trailing tokens in expression: {sub.peek().value!r}")
+            raise sub.fail(f"trailing tokens in expression: {sub.peek().value!r}", sub.peek())
         return node
 
     # -- expressions -----------------------------------------------------
@@ -337,15 +362,15 @@ class Parser:
                         self.next()
                     self.expect("]")
                     return Var(name=tok.value)
-                index = self.parse_expr(0)
-                self.expect("]")
-                return Var(name=tok.value, index=index)
+                raise self.fail(
+                    "indexing is not supported: this interpreter has no arrays", tok
+                )
             return Var(name=tok.value)
-        raise ParseError(f"unexpected token {tok.value!r} in expression")
+        raise self.fail(f"unexpected token {tok.value!r} in expression", tok)
 
 
 def parse(source: str) -> list[Program]:
-    return Parser(tokenize(source)).parse_file()
+    return Parser(tokenize(source), source).parse_file()
 
 
 # --------------------------------------------------------------------------
@@ -366,19 +391,27 @@ class Interpreter:
         self.programs = {p.name: p for p in programs}
         self.call_depth = 0
         self.max_depth = 100
+        self.line = 0  # line of the statement being executed, 0 when unknown
+
+    def rterr(self, message: str) -> RuntimeErrorPK:
+        """A RuntimeErrorPK that says which line the program stopped on."""
+        return RuntimeErrorPK(f"{message} (line {self.line})" if self.line else message)
 
     # -- public API ------------------------------------------------------
     def call(self, name: str, *args: int) -> int:
         if name not in self.programs:
-            raise RuntimeErrorPK(f"unknown program {name!r}")
+            raise self.rterr(f"unknown program {name!r}")
         program = self.programs[name]
         if len(args) != len(program.params):
-            raise RuntimeErrorPK(
+            raise self.rterr(
                 f"{name} takes {len(program.params)} argument(s), got {len(args)}"
             )
         self.call_depth += 1
         if self.call_depth > self.max_depth:
-            raise RuntimeErrorPK("call depth exceeded (Plankalkül has no recursion)")
+            self.call_depth -= 1
+            raise self.rterr(
+                f"call depth exceeded (limit {self.max_depth}); the original language has no recursion"
+            )
         try:
             env: dict[str, Any] = {}
             for param, value in zip(program.params, args):
@@ -392,7 +425,8 @@ class Interpreter:
     # -- execution -------------------------------------------------------
     def exec_block(self, statements: list[Statement], env: dict[str, Any]) -> None:
         for stmt in statements:
-            if stmt.body:
+            self.line = stmt.line
+            if stmt.is_loop:
                 self.exec_loop(stmt.body, env)
                 continue
             if stmt.guard is not None and not self.truth(self.eval(stmt.guard, env)):
@@ -406,7 +440,8 @@ class Interpreter:
         for _ in range(self.MAX_ITERATIONS):
             fired = False
             for stmt in body:
-                if stmt.body:
+                self.line = stmt.line
+                if stmt.is_loop:
                     if self.exec_loop(stmt.body, env):
                         fired = True
                     continue
@@ -418,7 +453,7 @@ class Interpreter:
             if not fired:
                 return did_work
             did_work = True
-        raise RuntimeErrorPK("loop did not terminate (iteration limit reached)")
+        raise self.rterr("loop did not terminate (iteration limit reached)")
 
     # -- evaluation ------------------------------------------------------
     def eval(self, node: Node, env: dict[str, Any]) -> Any:
@@ -426,16 +461,8 @@ class Interpreter:
             return int(node.value) if float(node.value).is_integer() else node.value
         if isinstance(node, Var):
             if node.name not in env:
-                raise RuntimeErrorPK(f"variable {node.name} used before assignment")
-            value = env[node.name]
-            if node.index is not None:
-                idx = self.eval(node.index, env)
-                if not isinstance(value, list):
-                    raise RuntimeErrorPK(f"{node.name} is not an array")
-                if not 0 <= idx < len(value):
-                    raise RuntimeErrorPK(f"index {idx} out of range for {node.name}")
-                return value[idx]
-            return value
+                raise self.rterr(f"variable {node.name} used before assignment")
+            return env[node.name]
         if isinstance(node, UnOp):
             operand = self.eval(node.operand, env)
             if node.op == "¬":
@@ -446,7 +473,7 @@ class Interpreter:
         if isinstance(node, Call):
             args = [self.eval(a, env) for a in node.args]
             return self.call(node.name, *args)
-        raise RuntimeErrorPK(f"cannot evaluate {node!r}")
+        raise self.rterr(f"cannot evaluate {node!r}")
 
     def eval_binop(self, node: BinOp, env: dict[str, Any]) -> Any:
         op = node.op
@@ -464,8 +491,13 @@ class Interpreter:
             return left * right
         if op in {"/", "÷"}:
             if right == 0:
-                raise RuntimeErrorPK("division by zero")
-            return int(left / right) if isinstance(left, int) and isinstance(right, int) else left / right
+                raise self.rterr("division by zero")
+            if isinstance(left, int) and isinstance(right, int):
+                # Integer division truncating toward zero, done on integers only:
+                # routing through float would lose digits above 2**53.
+                quotient = abs(left) // abs(right)
+                return -quotient if (left < 0) != (right < 0) else quotient
+            return left / right
         if op == "=":
             return 1 if left == right else 0
         if op == "≠":
@@ -478,24 +510,11 @@ class Interpreter:
             return 1 if left <= right else 0
         if op == "≥":
             return 1 if left >= right else 0
-        raise RuntimeErrorPK(f"unknown operator {op!r}")
+        raise self.rterr(f"unknown operator {op!r}")
 
     def assign(self, target: Var, value: Any, env: dict[str, Any]) -> None:
-        if target.index is None:
-            env[target.name] = value
-            return
-        idx = self.eval(target.index, env)
-        if target.name not in env:
-            raise RuntimeErrorPK(f"array {target.name} used before assignment")
-        array = env[target.name]
-        if not isinstance(array, list):
-            raise RuntimeErrorPK(f"{target.name} is not an array")
-        if not 0 <= idx < len(array):
-            raise RuntimeErrorPK(f"index {idx} out of range for {target.name}")
-        array[idx] = value
+        env[target.name] = value
 
     @staticmethod
     def truth(value: Any) -> bool:
-        if isinstance(value, str):
-            return value not in {"", "0", "L"}
         return bool(value)

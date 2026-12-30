@@ -20,13 +20,14 @@ Working today:
 - Parser and interpreter for the **linear notation** used in the modern
   Plankalkül literature (programs `P1 … Pn`, variables `V`/`Z`/`R`/`C`,
   the assignment arrow `→`, guarded statements, `W { … }` loops).
-- Arithmetic, comparison, Boolean operators, function calls between programs,
-  component indexing (`V0[i]`).
+- Arithmetic, comparison, Boolean operators, function calls between programs.
+- Comments: `#` runs to the end of the line, and Arabic is allowed inside a
+  comment.
 - A small **relay-logic model** (`plankalkuel.relay`) that adds two numbers
   through relay full adders, so a program can be traced down to switch level.
 - Example programs: `max3` (the documented example), `gcd`, `factorial`,
   `countprimes`.
-- 7 unit tests, all passing.
+- 80 unit tests, all passing.
 
 Not implemented (see "Scope" below):
 
@@ -34,7 +35,7 @@ Not implemented (see "Scope" below):
 - Fixed-width integer overflow. Values are Python integers; a `[:8.0]`
   annotation is documentation, not a constraint.
 - Floating point in the sense of Zuse's binary floating-point format.
-- Recursion (the original language has none).
+- Arrays and records: an index such as `V0[i]` is refused with a clear message.
 
 ## Install and run
 
@@ -78,7 +79,18 @@ END
 - **Guards.** `guard → expr → target` executes the assignment only if the
   guard is true. Chained guards (`g1 → g2 → expr → target`) are conjoined.
 - **Loops.** `W { … }` repeats its body until no guard in it fires. Statements
-  inside a block are separated by `;` or newlines.
+  inside a block are separated by `;` or newlines; the block may be written on
+  one line or several.
+- **Comments.** `#` starts a comment that runs to the end of the line. Anything
+  may appear inside it, Arabic included; outside a comment the source is names,
+  numbers and symbols only.
+- **Division.** `/` is integer division when both sides are integers: it keeps
+  the whole part and drops the fraction, truncating toward zero, and it is
+  computed on integers, not through floating point.
+- **Recursion.** A program may call itself. Every call gets its own variables,
+  and the call depth is limited to 100. The original language has no recursion.
+- **Error lines.** Parse and runtime errors name the line of the source they
+  stopped on.
 - **Programs are subroutines.** A call `max(a, b)` runs program `P2 max` with
   its arguments bound to `V0`, `V1`.
 
