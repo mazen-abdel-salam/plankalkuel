@@ -32,7 +32,7 @@ notation.
 - Notation: linear with `=>`; loops written `W [ … ] (condition)`.
 - Not two-dimensional.
 
-### 3. Olegie/PlankaC (C89, MIT, 2026) — **the strongest one**
+### 3. Olegie/PlankaC (C89, MIT, 2026), **the strongest one**
 
 - Full toolchain: parser, interpreter, typed IR, bytecode, C backend, x86-64
   and 8086 assembly backends, DOS runner, embedding API.

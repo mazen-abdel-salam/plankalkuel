@@ -111,7 +111,7 @@ literature, not Zuse's original two-dimensional tables:
 
 1. Read a subset of the two-dimensional notation directly.
 2. Model fixed-width words and Zuse's binary floating-point format.
-3. A Z-machine (Z1–Z3) instruction-level emulator, so a compiled Plankalkül
+3. A Z-machine (Z1-Z3) instruction-level emulator, so a compiled Plankalkül
    program can be traced through an actual relay instruction sequence.
 
 ## Licence

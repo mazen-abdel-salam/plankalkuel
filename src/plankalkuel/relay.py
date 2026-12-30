@@ -1,8 +1,8 @@
 """A small relay-logic simulator.
 
-Zuse's Z1–Z3 machines computed with electromechanical relays, not transistors.
-This module models the *logic* of such a machine — relay contacts as boolean
-gates and a ripple-carry adder built from them — so that a Plankalkül program
+Zuse's Z1-Z3 machines computed with electromechanical relays, not transistors.
+This module models the *logic* of such a machine: relay contacts as boolean
+gates and a ripple-carry adder built from them, so that a Plankalkül program
 can be traced down to switch-level operations.
 
 It is a didactic model. It is **not** a replica of the Z3: the Z3 had 2,000

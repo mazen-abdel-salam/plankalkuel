@@ -1,4 +1,4 @@
-"""Plankalkül (linear notation) — lexer, parser and interpreter.
+"""Plankalkül (linear notation): lexer, parser and interpreter.
 
 Scope: this module implements the *linear transcription* of Plankalkül that
 appears in the modern Plankalkül literature (see README, "Scope and sources").
@@ -357,7 +357,7 @@ class Parser:
             if self.peek().value == "[":
                 self.next()
                 if self.accept(":"):
-                    # type annotation such as [:8.0] — parsed and ignored at run time
+                    # type annotation such as [:8.0], parsed and ignored at run time
                     while self.peek().value not in {"]", ""}:
                         self.next()
                     self.expect("]")

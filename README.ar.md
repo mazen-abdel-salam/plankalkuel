@@ -1,4 +1,4 @@
-# plankalkuel — مفسّر مفتوح للغة Plankalkül
+# plankalkuel: مفسّر مفتوح للغة Plankalkül
 
 مفسّر مفتوح للغة Plankalkül، صمّمها كونراد زوزه بين ١٩٤٢ و١٩٤٥.
 
@@ -60,7 +60,7 @@ PYTHONPATH=src python3 -m unittest discover -s tests
 
 ## الترخيص
 
-MIT — انظر `LICENSE`.
+MIT، شوف ملف `LICENSE`.
 
 ## ملاحظة
 
