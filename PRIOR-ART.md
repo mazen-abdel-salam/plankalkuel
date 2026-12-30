@@ -73,9 +73,9 @@ notation.
 |---|---|---|---|---|---|---|
 | runs today | no | yes | yes | needs `ply` | yes | yes |
 | original 2D notation | no | no | **yes** | no (by design) | no (by design) | no |
-| arrays / records | partial | no | yes | yes | partial | index only |
+| arrays / records | partial | no | yes | yes | partial | no |
 | multiple results | no | no | yes | yes | no | no |
-| recursion | no | no | no | yes | no | no |
+| recursion | no | no | no | yes | no | yes, depth 100 |
 | tests | unknown | none visible | 46 conformance | thesis examples | 3 cases | 80 |
 | licence | n/a | MIT | MIT | none stated | none stated | MIT |
 | Arabic documentation | no | no | no | no | no | **yes** |
@@ -85,20 +85,38 @@ notation.
 
 1. **Arabic documentation** (`README.ar.md`). None of the five has any.
 2. **A relay-level model** (`src/plankalkuel/relay.py`): the interpreter's
-   arithmetic traced down to relay contacts and full adders. Nobody else does
-   this; it is the only part of our repo that is genuinely new.
+   arithmetic traced down to relay contacts and full adders. None of the five
+   has one; it is the part of our repo that is ours alone.
 3. **A small readable core**: about 700 lines of plain Python for the parser,
    interpreter and CLI, against a C toolchain. It is a teaching artifact, not a
    competitor to PlankaC.
 
 ## What we do not have
 
-Types beyond a documentation annotation, arrays as first-class values, records,
-multiple result values, assertions, bytecode or any backend, the 2D notation,
-recursion. PlankaC has all of these except recursion.
+Types beyond a documentation annotation, arrays, records, multiple result
+values, assertions, bytecode or any backend, and the 2D notation. PlankaC has
+all of these except recursion, which none of the five has either.
 
 ## The honest sentence
 
 We did not build the first modern Plankalkül interpreter, and ours is not the
 most capable. What is ours: an Arabic-documented, relay-traceable teaching
 interpreter of about 700 lines. Any claim stronger than that is false.
+
+## Corrections after the Arabic documentation (30 December 2026)
+
+Three defects were found in our interpreter while `plankalkuel-arabic.md` was
+written, and fixed. Two judgments in this document changed with them:
+
+1. **Arrays: removed, not "index only".** Indexing (`V0[i]`) was parsed, but
+   nothing in the language could create an array, so every index failed at run
+   time. It is now refused when the program is read, with a message that says
+   so. The comparison row is `no`.
+2. **Recursion: it works.** A program may call itself; every call gets its own
+   variables, and the depth is capped at 100. The row is `yes, depth 100`, and
+   the error message names the limit instead of only saying the original
+   language has no recursion.
+3. **The test count is 80**, not 7, and parse and runtime errors now name the
+   source line they stopped on.
+
+Nothing in this document about the other five implementations changed.

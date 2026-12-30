@@ -1,7 +1,7 @@
 # plankalkuel
 
-An open interpreter for **Plankalkül**, the first high-level programming language,
-designed by Konrad Zuse between 1942 and 1945.
+An open interpreter for **Plankalkül**, a high-level language Konrad Zuse designed
+between 1942 and 1945.
 
 Zuse wrote the language down but never ran it on a machine. The first compiler
 appeared in 1975 (Joachim Hohmann's dissertation) and another at the Freie
