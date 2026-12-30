@@ -5,8 +5,13 @@ designed by Konrad Zuse between 1942 and 1945.
 
 Zuse wrote the language down but never ran it on a machine. The first compiler
 appeared in 1975 (Joachim Hohmann's dissertation) and another at the Freie
-Universität Berlin in 2000. Neither is available as a maintained, installable,
-open tool today. This project is an attempt to close that gap.
+Universität Berlin in 2000.
+
+**This is not the first modern implementation.** Several exist and at least one
+does much more than this one, including the original two-dimensional notation.
+`PRIOR-ART.md` documents each of them, with what was run and what was read.
+What this repository adds: Arabic documentation, a relay-level model of the
+arithmetic, and a small readable core.
 
 ## Status
 
